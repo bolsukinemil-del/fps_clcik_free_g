@@ -1,0 +1,223 @@
+-- ====================================
+-- DELTA EXECUTOR MOBILE AIMBOT
+-- Для тестирования анти-чита
+-- ====================================
+
+print("===================================")
+print("DELTA MOBILE AIMBOT LOADED")
+print("Для прицеливания:")
+print("1. Нажмите кнопку AIM на экране")
+print("2. ИЛИ коснитесь экрана")
+print("===================================")
+
+-- Уведомление
+game:GetService("StarterGui"):SetCore("SendNotification", {
+    Title = "Delta Aimbot",
+    Text = "Тест активирован!",
+    Duration = 3
+})
+
+-- Сервисы
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local LocalPlayer = Players.LocalPlayer
+local Camera = workspace.CurrentCamera
+
+-- Настройки
+local Aiming = false
+local TARGET_BONE = "Head"  -- "Head" или "HumanoidRootPart"
+local SMOOTHNESS = 0.25     -- Плавность (0.1-0.5)
+local AUTO_AIM_DISTANCE = 100  -- Макс дистанция
+
+-- ====================================
+-- ИНТЕРФЕЙС ДЛЯ ТЕЛЕФОНА
+-- ====================================
+
+-- Создаем кнопку прицеливания
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "DeltaAimUI"
+ScreenGui.ResetOnSpawn = false
+ScreenGui.Parent = game.CoreGui
+
+-- Главная кнопка AIM
+local AimButton = Instance.new("TextButton")
+AimButton.Name = "AimButton"
+AimButton.Text = "🎯\nAIM"
+AimButton.Size = UDim2.new(0, 80, 0, 80)
+AimButton.Position = UDim2.new(1, -90, 1, -90)
+AimButton.BackgroundColor3 = Color3.fromRGB(255, 50, 50)
+AimButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+AimButton.Font = Enum.Font.SourceSansBold
+AimButton.TextSize = 16
+AimButton.BorderSizePixel = 0
+AimButton.ZIndex = 999
+AimButton.Parent = ScreenGui
+
+-- Закругление кнопки
+local Corner = Instance.new("UICorner")
+Corner.CornerRadius = UDim.new(1, 0)
+Corner.Parent = AimButton
+
+-- Индикатор статуса
+local StatusLabel = Instance.new("TextLabel")
+StatusLabel.Name = "Status"
+StatusLabel.Text = "STATUS: READY"
+StatusLabel.Size = UDim2.new(0, 150, 0, 30)
+StatusLabel.Position = UDim2.new(0, 10, 0, 10)
+StatusLabel.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+StatusLabel.BackgroundTransparency = 0.5
+StatusLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+StatusLabel.Font = Enum.Font.SourceSansBold
+StatusLabel.TextSize = 14
+StatusLabel.Parent = ScreenGui
+
+-- Индикатор цели
+local TargetIndicator = Instance.new("Frame")
+TargetIndicator.Name = "TargetDot"
+TargetIndicator.Size = UDim2.new(0, 12, 0, 12)
+TargetIndicator.Position = UDim2.new(0.5, -6, 0.5, -6)
+TargetIndicator.BackgroundColor3 = Color3.fromRGB(255, 0, 0)
+TargetIndicator.BorderSizePixel = 0
+TargetIndicator.Visible = false
+TargetIndicator.ZIndex = 998
+TargetIndicator.Parent = ScreenGui
+
+local TargetCorner = Instance.new("UICorner")
+TargetCorner.CornerRadius = UDim.new(1, 0)
+TargetCorner.Parent = TargetIndicator
+
+-- ====================================
+-- УПРАВЛЕНИЕ
+-- ====================================
+
+-- Кнопка AIM
+AimButton.MouseButton1Down:Connect(function()
+    Aiming = true
+    AimButton.BackgroundColor3 = Color3.fromRGB(50, 255, 50)
+    StatusLabel.Text = "STATUS: AIMING"
+    StatusLabel.TextColor3 = Color3.fromRGB(0, 255, 0)
+    print("[DELTA] Aim button PRESSED")
+end)
+
+AimButton.MouseButton1Up:Connect(function()
+    Aiming = false
+    AimButton.BackgroundColor3 = Color3.fromRGB(255, 50, 50)
+    StatusLabel.Text = "STATUS: READY"
+    StatusLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+    TargetIndicator.Visible = false
+    print("[DELTA] Aim button RELEASED")
+end)
+
+-- Также касание экрана
+UserInputService.TouchStarted:Connect(function(input, processed)
+    if processed then return end
+    -- Можно добавить альтернативное управление
+end)
+
+-- ====================================
+-- ЛОГИКА AIMBOT
+-- ====================================
+
+-- Поиск ближайшей цели
+local function FindClosestTarget()
+    local closest = nil
+    local closestDistance = AUTO_AIM_DISTANCE
+    
+    for _, player in pairs(Players:GetPlayers()) do
+        if player == LocalPlayer then continue end
+        
+        local character = player.Character
+        if not character then continue end
+        
+        -- Проверяем жив ли
+        local humanoid = character:FindFirstChild("Humanoid")
+        if not humanoid or humanoid.Health <= 0 then continue end
+        
+        -- Ищем часть тела для прицеливания
+        local targetPart = character:FindFirstChild(TARGET_BONE)
+        if not targetPart then continue end
+        
+        -- Проверяем расстояние
+        local distance = (targetPart.Position - Camera.CFrame.Position).Magnitude
+        if distance > AUTO_AIM_DISTANCE then continue end
+        
+        -- Проверяем видимость
+        local screenPos, visible = Camera:WorldToViewportPoint(targetPart.Position)
+        if not visible then continue end
+        
+        -- Находим ближайшего
+        if distance < closestDistance then
+            closestDistance = distance
+            closest = {
+                Player = player,
+                Part = targetPart,
+                Distance = distance,
+                ScreenPos = Vector2.new(screenPos.X, screenPos.Y)
+            }
+        end
+    end
+    
+    return closest
+end
+
+-- Основной цикл
+RunService.RenderStepped:Connect(function()
+    if not Aiming or not LocalPlayer.Character then return end
+    
+    local target = FindClosestTarget()
+    
+    if target then
+        -- Обновляем индикатор
+        TargetIndicator.Visible = true
+        TargetIndicator.Position = UDim2.new(0, target.ScreenPos.X - 6, 0, target.ScreenPos.Y - 6)
+        
+        -- Плавное прицеливание
+        local currentCF = Camera.CFrame
+        local targetPos = target.Part.Position
+        
+        -- Коррекция для головы
+        if TARGET_BONE == "Head" then
+            targetPos = targetPos + Vector3.new(0, -0.3, 0)
+        end
+        
+        local newCF = CFrame.lookAt(currentCF.Position, targetPos)
+        local smoothCF = currentCF:Lerp(newCF, SMOOTHNESS)
+        
+        Camera.CFrame = smoothCF
+        
+        -- Обновляем статус
+        StatusLabel.Text = string.format("TARGET: %s (%.1f studs)", 
+            target.Player.Name, target.Distance)
+    else
+        TargetIndicator.Visible = false
+        StatusLabel.Text = "STATUS: NO TARGET"
+    end
+end)
+
+-- ====================================
+-- ТЕСТОВЫЕ ФУНКЦИИ
+-- ====================================
+
+-- Тест обнаружения (для вашего анти-чита)
+local function TestFeatures()
+    print("\n=== ТЕСТИРУЕМЫЕ ФУНКЦИИ ===")
+    print("1. Auto-aim при удержании кнопки")
+    print("2. Визуальный индикатор цели")
+    print("3. Плавное движение камеры")
+    print("4. Проверка дистанции")
+    print("5. Интерфейс для мобильных")
+    print("============================\n")
+end
+
+TestFeatures()
+
+-- Информация
+print("\nИНСТРУКЦИЯ:")
+print("1. Нажмите и удерживайте красную кнопку AIM")
+print("2. Камера автоматически нацелится на ближайшего врага")
+print("3. Красная точка показывает позицию цели")
+print("4. Проверьте, обнаруживает ли ваш анти-чит:")
+print("   - Автоматическое движение камеры")
+print("   - GUI элементы на экране")
+print("   - Неестественную точность")
